@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Extra! Extra!</title>
+  <style>
+    /* ── Reset & base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0B0E14;
+      --surface:     #13171F;
+      --border:      #2D2D2D;
+      --text:        #E8EAF0;
+      --muted:       #7A7F8E;
+      --accent:      #4A9EFF;
+      --accent-dim:  #1E3A5F;
+      --error-bg:    #1A0E0E;
+      --error-border:#5C2020;
+      --card-overlay: rgba(11, 14, 20, 0.72);
+      --radius:      12px;
+      --transition:  0.25s ease;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                   "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Skip link (a11y) ── */
+    .skip-link {
+      position: absolute;
+      top: -40px;
+      left: 0;
+      background: var(--accent);
+      color: #fff;
+      padding: 8px 16px;
+      z-index: 9999;
+      border-radius: 0 0 var(--radius) 0;
+      transition: top var(--transition);
+    }
+    .skip-link:focus { top: 0; }
+
+    /* ── Header ── */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(11, 14, 20, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    /* Settings button — top LEFT */
+    .settings-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      cursor: pointer;
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background var(--transition), border-color var(--transition);
+      flex-shrink: 0;
+    }
+    .settings-btn:hover, .settings-btn:focus-visible {
+      background: var(--surface);
+      border-color: var(--accent);
+      outline: none;
+    }
+    .settings-btn svg { width: 20px; height: 20px; }
+
+    .header-title-group {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .site-title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1.1;
+    }
+    .site-date {
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    /* NYT logo — always visible */
+    .nyt-logo {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+    }
+    .nyt-logo img {
+      width: 120px;
+      height: auto;
+      opacity: 0.85;
+    }
+    .nyt-logo img:hover { opacity: 1; }
+
+    /* ── Settings drawer ── */
+    .drawer-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--transition);
+    }
+    .drawer-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .settings-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: min(340px, 90vw);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      z-index: 300;
+      transform: translateX(-100%);
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      gap: 20px;
+    }
+    .settings-drawer.open { transform: translateX(0); }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .drawer-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .drawer-close {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1.4rem;
+      line-height: 1;
+      padding: 4px 8px;
+      border-radius: 6px;
+      transition: color var(--transition), background var(--transition);
+    }
+    .drawer-close:hover, .drawer-close:focus-visible {
+      color: var(--text);
+      background: var(--border);
+      outline: none;
+    }
+
+    .drawer-subtitle {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: -12px;
+    }
+
+    /* Preference free-form fields */
+    .pref-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pref-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .pref-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .pref-textarea,
+    .pref-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 10px 12px;
+      width: 100%;
+      transition: border-color var(--transition);
+    }
+    .pref-textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+    .pref-textarea:focus,
+    .pref-input:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+    .pref-textarea::placeholder,
+    .pref-input::placeholder {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .save-prefs-btn {
+      margin-top: auto;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity var(--transition);
+    }
+    .save-prefs-btn:hover, .save-prefs-btn:focus-visible {
+      opacity: 0.85;
+      outline: none;
+    }
+
+    /* ── Main content ── */
+    main {
+      flex: 1;
+      max-width: 860px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 32px 20px 80px;
+    }
+
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stories-section { margin-bottom: 48px; }
+
+    .geo-fallback-banner {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-left: 3px solid var(--border);
+      display: none;
+    }
+    .geo-fallback-banner.visible { display: block; }
+
+    /* ── Briefing cards ── */
+    .card-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .briefing-card {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--surface);
+      transition: border-color var(--transition), transform var(--transition);
+    }
+    .briefing-card:hover { border-color: #4A4F5E; transform: translateY(-2px); }
+
+    /* Background image layer */
+    .card-bg {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      z-index: 0;
+    }
+    .card-bg::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: var(--card-overlay);
+    }
+
+    .card-body {
+      position: relative;
+      z-index: 1;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-headline {
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text);
+    }
+
+    .card-bullets {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .card-bullets li {
+      font-size: 0.88rem;
+      color: #C8CAD4;
+      padding-left: 18px;
+      position: relative;
+      line-height: 1.5;
+    }
+    .card-bullets li::before {
+      content: "•";
+      position: absolute;
+      left: 4px;
+      color: var(--accent);
+    }
+
+    .card-quote {
+      font-style: italic;
+      font-size: 0.88rem;
+      color: var(--muted);
+      border-left: 3px solid var(--accent);
+      padding-left: 12px;
+      line-height: 1.5;
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .card-source {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .card-source strong { color: #9BA3B5; }
+
+    .read-more-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 14px;
+      text-decoration: none;
+      transition: background var(--transition), border-color var(--transition);
+      white-space: nowrap;
+    }
+    .read-more-btn:hover, .read-more-btn:focus-visible {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    /* ── Skeleton loading ── */
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50%       { opacity: 0.9; }
+    }
+    .skeleton-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .skel {
+      background: var(--border);
+      border-radius: 6px;
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    .skel-title  { height: 22px; width: 75%; }
+    .skel-line   { height: 14px; width: 100%; }
+    .skel-line-s { height: 14px; width: 60%; }
+    .skel-btn    { height: 30px; width: 100px; border-radius: 6px; }
+
+    /* ── AI thinking animation ── */
+    .thinking-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 20px;
+      border: 1px solid var(--accent-dim);
+      border-radius: var(--radius);
+      background: rgba(74, 158, 255, 0.06);
+      color: var(--accent);
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .thinking-spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--accent-dim);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--muted);
+    }
+    .empty-state .empty-icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .empty-state h3 { font-size: 1.05rem; color: var(--text); margin-bottom: 8px; }
+    .empty-state p  { font-size: 0.88rem; }
+    .empty-state .open-settings-link {
+      color: var(--accent);
+      cursor: pointer;
+      text-decoration: underline;
+      background: none;
+      border: none;
+      font-size: inherit;
+      font-family: inherit;
+    }
+
+    /* ── Error card ── */
+    .error-card {
+      border: 1px solid var(--error-border);
+      border-radius: var(--radius);
+      background: var(--error-bg);
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .error-card .error-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #E57373;
+    }
+    .error-card .error-detail {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* ── Footer ── */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--surface);
+    }
+    .footer-metrics {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .footer-metrics span { margin-right: 16px; }
+    .footer-timestamp {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 600px) {
+      .site-header { padding: 0 14px; }
+      .site-title  { font-size: 1.2rem; }
+      .nyt-logo img { width: 90px; }
+      main { padding: 20px 14px 80px; }
+      .card-body { padding: 18px; }
+      .card-headline { font-size: 1rem; }
+      .site-footer { flex-direction: column; align-items: flex-start; }
+      .footer-timestamp { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- ── Settings drawer overlay ── -->
+  <div class="drawer-overlay" id="drawerOverlay" role="presentation"
+       aria-hidden="true" onclick="closeDrawer()"></div>
+
+  <!-- ── Settings drawer ── -->
+  <aside class="settings-drawer" id="settingsDrawer"
+         role="dialog" aria-modal="true" aria-label="Preferences settings">
+    <div class="drawer-header">
+      <h2 class="drawer-title">Your Interests</h2>
+      <button class="drawer-close" id="drawerCloseBtn"
+              onclick="closeDrawer()" aria-label="Close settings">&#x2715;</button>
+    </div>
+    <p class="drawer-subtitle">Personalise your Tailored Stories.</p>
+
+    <div class="pref-field">
+      <label class="pref-label" for="pref-interests">Interest Preferences</label>
+      <p class="pref-hint">Tell us what kinds of stories you want to see.<br>
+        Example: I like AI, startups, investing, Formula 1, and fashion. Avoid celebrity gossip.</p>
+      <textarea class="pref-textarea" id="pref-interests"
+                placeholder="I like AI, startups, investing, Formula 1, and fashion. Avoid celebrity gossip."
+                aria-label="Interest preferences"></textarea>
+    </div>
+
+    <div class="pref-field">
+      <label class="pref-label" for="pref-geography">Country / Region of Interest</label>
+      <p class="pref-hint">What country or region would you like news focused on?<br>
+        Examples: United States, Germany, Japan, Latin America, California.</p>
+      <input class="pref-input" id="pref-geography" type="text"
+             placeholder="e.g. United States, Germany, Japan, Latin America"
+             aria-label="Country or region of interest" />
+    </div>
+
+    <button class="save-prefs-btn" id="savePrefsBtn"
+            onclick="savePreferences()">Save &amp; Refresh</button>
+  </aside>
+
+  <!-- ── Site header ── -->
+  <header class="site-header" role="banner">
+    <!-- Settings icon — top LEFT -->
+    <button class="settings-btn" id="settingsBtn"
+            onclick="openDrawer()"
+            aria-label="Open preferences settings"
+            aria-expanded="false"
+            aria-controls="settingsDrawer">
+      <!-- Sliders / gear icon (inline SVG) -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true" focusable="false">
+        <line x1="4" y1="6"  x2="20" y2="6"/>
+        <line x1="4" y1="12" x2="20" y2="12"/>
+        <line x1="4" y1="18" x2="20" y2="18"/>
+        <circle cx="9"  cy="6"  r="2" fill="currentColor" stroke="none"/>
+        <circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/>
+        <circle cx="9"  cy="18" r="2" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+
+    <div class="header-title-group">
+      <h1 class="site-title">Extra! Extra!</h1>
+      <p class="site-date" id="currentDate" aria-live="polite"></p>
+    </div>
+
+    <!-- NYT attribution logo — always visible (req 10.8) -->
+    <div class="nyt-logo">
+      <a href="https://developer.nytimes.com" target="_blank" rel="noopener noreferrer"
+         aria-label="Powered by The New York Times">
+        <img src="https://developer.nytimes.com/files/poweredby_nytimes_200a.png"
+             alt="Powered by The New York Times"
+             width="200" height="auto"
+             loading="eager" />
+      </a>
+    </div>
+  </header>
+
+  <!-- ── Main content ── -->
+  <main id="main-content" role="main">
+
+    <!-- Top Stories section -->
+    <section class="stories-section" id="topStoriesSection"
+             aria-labelledby="topStoriesLabel">
+      <h2 class="section-label" id="topStoriesLabel">Top Stories</h2>
+      <div class="card-feed" id="topStoriesFeed" role="list"
+           aria-live="polite" aria-busy="true">
+        <!-- Skeleton cards shown on initial load -->
+        <div class="skeleton-card" role="listitem" aria-label="Loading story">
+          <div class="skel skel-title"></div>
+          <div class="skel skel-line"></div>
+          <div class="skel skel-line"></div>
+          <div class="skel skel-line-s"></div>
+          <div class="skel skel-btn"></div>
+        </div>
+        <div class="skeleton-card" role="listitem" aria-label="Loading story">
+          <div class="skel skel-title"></div>
+          <div class="skel skel-line"></div>
+          <div class="skel skel-line"></div>
+          <div class="skel skel-line-s"></div>
+          <div class="skel skel-btn"></div>
+        </div>
+        <div class="skeleton-card" role="listitem" aria-label="Loading story">
+          <div class="skel skel-title"></div>
+          <div class="skel skel-line"></div>
+          <div class="skel skel-line"></div>
+          <div class="skel skel-line-s"></div>
+          <div class="skel skel-btn"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tailored Stories section -->
+    <section class="stories-section" id="tailoredStoriesSection"
+             aria-labelledby="tailoredStoriesLabel">
+      <h2 class="section-label" id="tailoredStoriesLabel">Tailored Stories</h2>
+      <p class="geo-fallback-banner" id="geoFallbackBanner" role="status"></p>
+      <div class="card-feed" id="tailoredStoriesFeed" role="list"
+           aria-live="polite" aria-busy="true">
+        <!-- Skeleton cards shown on initial load -->
+        <div class="skeleton-card" role="listitem" aria-label="Loading story">
+          <div class="skel skel-title"></div>
+          <div class="skel skel-line"></div>
+          <div class="skel skel-line"></div>
+          <div class="skel skel-line-s"></div>
+          <div class="skel skel-btn"></div>
+        </div>
+        <div class="skeleton-card" role="listitem" aria-label="Loading story">
+          <div class="skel skel-title"></div>
+          <div class="skel skel-line"></div>
+          <div class="skel skel-line"></div>
+          <div class="skel skel-line-s"></div>
+          <div class="skel skel-btn"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── Footer — health metrics (task 12.5) ── -->
+  <footer class="site-footer" role="contentinfo">
+    <div class="footer-metrics" aria-label="Dashboard health metrics">
+      <span id="metricRefreshes">Refreshes today: —</span>
+      <span id="metricStories">Stories shown: —</span>
+      <span id="metricLastUpdated">Last updated: —</span>
+    </div>
+    <div class="footer-timestamp" id="updatedAgo" aria-live="polite">
+      Updated — ago
+    </div>
+  </footer>
+
+  <script>
+    /* ─────────────────────────────────────────────
+       Constants
+    ───────────────────────────────────────────── */
+    const API_BASE  = 'http://localhost:5000';
+    const PREFS_KEY = 'extra_extra_preferences_v2';
+
+    /* ─────────────────────────────────────────────
+       State
+    ───────────────────────────────────────────── */
+    let lastRefreshedISO  = null;   // ISO-8601 string from metadata
+    let cachedTopStories  = [];     // kept while tailored refreshes
+    let updatedAgoTimer   = null;   // setInterval handle
+
+    /* ─────────────────────────────────────────────
+       Utility helpers
+    ───────────────────────────────────────────── */
+    function formatDate(d) {
+      return d.toLocaleDateString('en-US', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      });
+    }
+
+    function timeAgo(isoString) {
+      if (!isoString) return '—';
+      const diff = Math.floor((Date.now() - new Date(isoString).getTime()) / 1000);
+      if (diff < 60)   return 'just now';
+      const m = Math.floor(diff / 60);
+      const h = Math.floor(m / 60);
+      if (h === 0)     return `${m}m ago`;
+      const rem = m % 60;
+      return rem > 0 ? `${h}h ${rem}m ago` : `${h}h ago`;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /* ─────────────────────────────────────────────
+       Date display
+    ───────────────────────────────────────────── */
+    document.getElementById('currentDate').textContent = formatDate(new Date());
+
+    /* ─────────────────────────────────────────────
+       Drawer open / close
+    ───────────────────────────────────────────── */
+    function openDrawer() {
+      const drawer  = document.getElementById('settingsDrawer');
+      const overlay = document.getElementById('drawerOverlay');
+      const btn     = document.getElementById('settingsBtn');
+      drawer.classList.add('open');
+      overlay.classList.add('open');
+      overlay.setAttribute('aria-hidden', 'false');
+      btn.setAttribute('aria-expanded', 'true');
+      document.getElementById('drawerCloseBtn').focus();
+      document.addEventListener('keydown', handleDrawerKey);
+    }
+
+    function closeDrawer() {
+      const drawer  = document.getElementById('settingsDrawer');
+      const overlay = document.getElementById('drawerOverlay');
+      const btn     = document.getElementById('settingsBtn');
+      drawer.classList.remove('open');
+      overlay.classList.remove('open');
+      overlay.setAttribute('aria-hidden', 'true');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.focus();
+      document.removeEventListener('keydown', handleDrawerKey);
+    }
+
+    function handleDrawerKey(e) {
+      if (e.key === 'Escape') closeDrawer();
+    }
+
+    /* ─────────────────────────────────────────────
+       Preference persistence (task 12.3)
+    ───────────────────────────────────────────── */
+    function loadPreferences() {
+      try {
+        const raw = localStorage.getItem(PREFS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return {
+          user_preferences:   parsed.user_preferences   || '',
+          geographic_interest: parsed.geographic_interest || '',
+        };
+      } catch { return { user_preferences: '', geographic_interest: '' }; }
+    }
+
+    function persistPreferences(prefs) {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    }
+
+    function restoreFields(prefs) {
+      const interestsEl = document.getElementById('pref-interests');
+      const geoEl       = document.getElementById('pref-geography');
+      if (interestsEl) interestsEl.value = prefs.user_preferences   || '';
+      if (geoEl)       geoEl.value       = prefs.geographic_interest || '';
+    }
+
+    function readFields() {
+      return {
+        user_preferences:   (document.getElementById('pref-interests')?.value  || '').trim(),
+        geographic_interest: (document.getElementById('pref-geography')?.value  || '').trim(),
+      };
+    }
+
+    /* ─────────────────────────────────────────────
+       Card rendering (task 12.2)
+    ───────────────────────────────────────────── */
+    function buildCard(card) {
+      const article = document.createElement('article');
+      article.className = 'briefing-card';
+      article.setAttribute('role', 'listitem');
+
+      // Background image with overlay
+      if (card.image_url) {
+        const bg = document.createElement('div');
+        bg.className = 'card-bg';
+        bg.style.backgroundImage = `url(${escapeHtml(card.image_url)})`;
+        bg.setAttribute('role', 'img');
+        bg.setAttribute('aria-label', escapeHtml(card.headline) + ' — article image');
+        article.appendChild(bg);
+      }
+
+      const body = document.createElement('div');
+      body.className = 'card-body';
+
+      // Headline
+      const h3 = document.createElement('h3');
+      h3.className = 'card-headline';
+      h3.textContent = card.headline || 'Untitled';
+      body.appendChild(h3);
+
+      // Bullet summary
+      const bullets = card.bullets || {};
+      const bulletItems = [
+        bullets.what   ? `What: ${bullets.what}`   : null,
+        bullets.why    ? `Why: ${bullets.why}`      : null,
+        bullets.impact ? `Impact: ${bullets.impact}`: null,
+      ].filter(Boolean);
+
+      if (bulletItems.length) {
+        const ul = document.createElement('ul');
+        ul.className = 'card-bullets';
+        ul.setAttribute('aria-label', 'Story summary');
+        bulletItems.forEach(text => {
+          const li = document.createElement('li');
+          li.textContent = text;
+          ul.appendChild(li);
+        });
+        body.appendChild(ul);
+      }
+
+      // Optional quote
+      if (card.quote) {
+        const blockquote = document.createElement('blockquote');
+        blockquote.className = 'card-quote';
+        blockquote.textContent = `"${card.quote}"`;
+        body.appendChild(blockquote);
+      }
+
+      // Source + author + Read More
+      const meta = document.createElement('div');
+      meta.className = 'card-meta';
+
+      const source = document.createElement('p');
+      source.className = 'card-source';
+      const sourceParts = [];
+      if (card.source_name) sourceParts.push(`<strong>${escapeHtml(card.source_name)}</strong>`);
+      if (card.author)      sourceParts.push(escapeHtml(card.author));
+      source.innerHTML = sourceParts.join(' · ');
+      meta.appendChild(source);
+
+      if (card.source_url) {
+        const link = document.createElement('a');
+        link.className = 'read-more-btn';
+        link.href = card.source_url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.setAttribute('aria-label', `Read more: ${escapeHtml(card.headline)}`);
+        link.innerHTML = 'Read More &#x2192;';
+        meta.appendChild(link);
+      }
+
+      body.appendChild(meta);
+      article.appendChild(body);
+      return article;
+    }
+
+    /* ─────────────────────────────────────────────
+       Error card (task 12.4)
+    ───────────────────────────────────────────── */
+    function buildErrorCard(title, detail) {
+      const div = document.createElement('div');
+      div.className = 'error-card';
+      div.setAttribute('role', 'alert');
+      const t = document.createElement('p');
+      t.className = 'error-title';
+      t.textContent = title;
+      div.appendChild(t);
+      if (detail) {
+        const d = document.createElement('p');
+        d.className = 'error-detail';
+        d.textContent = detail;
+        div.appendChild(d);
+      }
+      return div;
+    }
+
+    /* ─────────────────────────────────────────────
+       Empty state (task 12.4)
+    ───────────────────────────────────────────── */
+    function buildEmptyState() {
+      const div = document.createElement('div');
+      div.className = 'empty-state';
+      div.setAttribute('role', 'status');
+      div.innerHTML = `
+        <div class="empty-icon" aria-hidden="true">&#x1F50D;</div>
+        <h3>Nothing but silence.</h3>
+        <p>Tell us what you care about in
+          <button class="open-settings-link" onclick="openDrawer()"
+                  aria-label="Open preferences">
+            your preferences
+          </button>
+          to see tailored stories.
+        </p>`;
+      return div;
+    }
+
+    /* ─────────────────────────────────────────────
+       Skeleton helpers (task 12.4)
+    ───────────────────────────────────────────── */
+    function buildSkeletonCard() {
+      const div = document.createElement('div');
+      div.className = 'skeleton-card';
+      div.setAttribute('role', 'listitem');
+      div.setAttribute('aria-label', 'Loading story');
+      div.innerHTML = `
+        <div class="skel skel-title"></div>
+        <div class="skel skel-line"></div>
+        <div class="skel skel-line"></div>
+        <div class="skel skel-line-s"></div>
+        <div class="skel skel-btn"></div>`;
+      return div;
+    }
+
+    function showSkeletons(feedEl, count) {
+      feedEl.innerHTML = '';
+      feedEl.setAttribute('aria-busy', 'true');
+      for (let i = 0; i < count; i++) feedEl.appendChild(buildSkeletonCard());
+    }
+
+    /* ─────────────────────────────────────────────
+       "AI is thinking..." banner (task 12.3)
+    ───────────────────────────────────────────── */
+    function showThinkingBanner(feedEl) {
+      feedEl.innerHTML = '';
+      feedEl.setAttribute('aria-busy', 'true');
+      const banner = document.createElement('div');
+      banner.className = 'thinking-banner';
+      banner.setAttribute('role', 'status');
+      banner.setAttribute('aria-live', 'polite');
+      banner.innerHTML = `<div class="thinking-spinner" aria-hidden="true"></div>
+                          <span>AI is thinking&hellip;</span>`;
+      feedEl.appendChild(banner);
+    }
+
+    /* ─────────────────────────────────────────────
+       Render a feed section
+    ───────────────────────────────────────────── */
+    function renderFeed(feedEl, cards, prefs, isTop) {
+      feedEl.innerHTML = '';
+      feedEl.setAttribute('aria-busy', 'false');
+
+      if (!isTop && (!prefs || !prefs.user_preferences)) {
+        feedEl.appendChild(buildEmptyState());
+        return;
+      }
+
+      if (!cards || cards.length === 0) {
+        const msg = buildErrorCard(
+          isTop ? 'No top stories available.' : 'No tailored stories found.',
+          isTop ? null : 'Try adding your interests in preferences.'
+        );
+        feedEl.appendChild(msg);
+        return;
+      }
+
+      cards.forEach(card => feedEl.appendChild(buildCard(card)));
+    }
+
+    /* ─────────────────────────────────────────────
+       Render error into a feed section (task 12.4)
+    ───────────────────────────────────────────── */
+    function renderError(feedEl, errorObj) {
+      feedEl.innerHTML = '';
+      feedEl.setAttribute('aria-busy', 'false');
+
+      const step = (errorObj && errorObj.step) ? errorObj.step.toLowerCase() : '';
+      const failedApis = (errorObj && errorObj.failed_apis) ? errorObj.failed_apis : [];
+
+      let title, detail;
+      if (step === 'synthesis' || step === 'formatter' ||
+          (errorObj && errorObj.message && errorObj.message.toLowerCase().includes('bedrock'))) {
+        title  = 'Even the AI needs its beauty sleep. Try again later.';
+        detail = null;
+      } else if (failedApis.length > 0) {
+        title  = 'Even the API needs coffee. Try again later.';
+        detail = `Failed: ${failedApis.join(', ')}`;
+      } else {
+        title  = 'Something went wrong. Try again later.';
+        detail = errorObj && errorObj.message ? errorObj.message : null;
+      }
+
+      feedEl.appendChild(buildErrorCard(title, detail));
+    }
+
+    /* ─────────────────────────────────────────────
+       Health metrics footer (task 12.5)
+    ───────────────────────────────────────────── */
+    function updateGeoFallbackBanner(metadata) {
+      const banner = document.getElementById('geoFallbackBanner');
+      if (!banner) return;
+      if (metadata && metadata.geo_fallback && metadata.geo_fallback_region) {
+        banner.textContent =
+          `We couldn't find stories matching your interests — here's what's happening in ${metadata.geo_fallback_region}.`;
+        banner.classList.add('visible');
+      } else {
+        banner.textContent = '';
+        banner.classList.remove('visible');
+      }
+    }
+
+    function updateMetrics(metadata, totalStories) {
+      if (!metadata) return;
+
+      const refreshes = metadata.refresh_count_today != null
+        ? metadata.refresh_count_today : '—';
+      document.getElementById('metricRefreshes').textContent =
+        `Refreshes today: ${refreshes}`;
+
+      document.getElementById('metricStories').textContent =
+        `Stories shown: ${totalStories}`;
+
+      if (metadata.last_refreshed) {
+        lastRefreshedISO = metadata.last_refreshed;
+        const d = new Date(metadata.last_refreshed);
+        document.getElementById('metricLastUpdated').textContent =
+          `Last updated: ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+        updateAgoDisplay();
+      }
+    }
+
+    function updateAgoDisplay() {
+      document.getElementById('updatedAgo').textContent =
+        lastRefreshedISO ? `Updated ${timeAgo(lastRefreshedISO)}` : 'Updated — ago';
+    }
+
+    /* ─────────────────────────────────────────────
+       Fetch: GET /dashboard (task 12.3)
+    ───────────────────────────────────────────── */
+    async function fetchDashboard() {
+      const topFeed      = document.getElementById('topStoriesFeed');
+      const tailoredFeed = document.getElementById('tailoredStoriesFeed');
+      const prefs        = loadPreferences();
+
+      // Show skeleton on initial load
+      showSkeletons(topFeed, 3);
+      showSkeletons(tailoredFeed, 2);
+
+      // Sync saved preferences to the server before fetching
+      if (prefs.user_preferences || prefs.geographic_interest) {
+        try {
+          await fetch(`${API_BASE}/preferences`, {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify(prefs),
+          });
+        } catch (e) {
+          console.warn('Could not sync preferences to server:', e);
+        }
+      }
+
+      try {
+        const res  = await fetch(`${API_BASE}/dashboard`);
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          const err = data.error || { message: 'Unknown error' };
+          renderError(topFeed, err);
+          renderError(tailoredFeed, err);
+          return;
+        }
+
+        cachedTopStories = data.top_stories || [];
+        renderFeed(topFeed,      cachedTopStories,       prefs, true);
+        renderFeed(tailoredFeed, data.tailored_stories || [], prefs, false);
+        updateGeoFallbackBanner(data.metadata);
+
+        const total = (data.top_stories || []).length + (data.tailored_stories || []).length;
+        updateMetrics(data.metadata, total);
+
+      } catch (err) {
+        console.error('Dashboard fetch failed:', err);
+        const errObj = { message: err.message, failed_apis: ['NYT', 'GNews'] };
+        renderError(topFeed, errObj);
+        renderError(tailoredFeed, errObj);
+      }
+    }
+
+    /* ─────────────────────────────────────────────
+       Fetch: POST /refresh/tailored (task 12.3)
+    ───────────────────────────────────────────── */
+    async function refreshTailored(prefs) {
+      const tailoredFeed = document.getElementById('tailoredStoriesFeed');
+      showThinkingBanner(tailoredFeed);
+
+      try {
+        const res  = await fetch(`${API_BASE}/refresh/tailored`, {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify(prefs),
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          renderError(tailoredFeed, data.error || { message: 'Refresh failed' });
+          return;
+        }
+
+        // Keep top stories visible; only update tailored
+        renderFeed(tailoredFeed, data.tailored_stories || [], prefs, false);
+        updateGeoFallbackBanner(data.metadata);
+
+        const total = cachedTopStories.length + (data.tailored_stories || []).length;
+        updateMetrics(data.metadata, total);
+
+      } catch (err) {
+        console.error('Tailored refresh failed:', err);
+        renderError(tailoredFeed, { message: err.message, failed_apis: ['NYT', 'GNews'] });
+      }
+    }
+
+    /* ─────────────────────────────────────────────
+       Save preferences handler (task 12.3)
+    ───────────────────────────────────────────── */
+    function savePreferences() {
+      const prefs = readFields();
+      persistPreferences(prefs);
+      closeDrawer();
+
+      if (!prefs.user_preferences) {
+        const tailoredFeed = document.getElementById('tailoredStoriesFeed');
+        tailoredFeed.innerHTML = '';
+        tailoredFeed.setAttribute('aria-busy', 'false');
+        tailoredFeed.appendChild(buildEmptyState());
+      } else {
+        refreshTailored(prefs);
+      }
+    }
+
+    /* ─────────────────────────────────────────────
+       "Updated X ago" live ticker (task 12.3)
+    ───────────────────────────────────────────── */
+    function startAgoTicker() {
+      if (updatedAgoTimer) clearInterval(updatedAgoTimer);
+      updatedAgoTimer = setInterval(updateAgoDisplay, 30_000); // every 30s
+    }
+
+    /* ─────────────────────────────────────────────
+       Bootstrap on page load
+    ───────────────────────────────────────────── */
+    (function init() {
+      // Restore preference fields from localStorage
+      const savedPrefs = loadPreferences();
+      restoreFields(savedPrefs);
+
+      // Start the "Updated X ago" ticker
+      startAgoTicker();
+
+      // Fetch dashboard data
+      fetchDashboard();
+    })();
+  </script>
+</body>
+</html>

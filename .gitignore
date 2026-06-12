@@ -1,0 +1,20 @@
+# Credentials — never commit real keys
+.env
+
+# Auto-generated SQLite database
+backend/content_hashes.db
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# OS files
+.DS_Store
+Thumbs.db
